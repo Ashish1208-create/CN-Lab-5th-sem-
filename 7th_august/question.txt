@@ -1,0 +1,5 @@
+1. WAP using UDP where client send message (through keyboard) to server only one time where client and server are in same host
+2. WAP using UDP where client sends message to server and server reply back in same host
+3. WAP using UDP where client and server and communicate continously until they want to stop communication in same host
+4. WAP using UDP where client sends message to server check wheather the number of byte send by client is recieved by server or 
+not(in same host)

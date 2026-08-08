@@ -20,7 +20,7 @@ int main()
     int b1 = (num >> 24) & 0xFF;
     int b2 = (num >> 16) & 0xFF;
     int b3 = (num >> 8) & 0xFF;
-    int b4 = num & 0xFF;
+int b4 = num & 0xFF;
     
     printf("Little endian: \n");
     
