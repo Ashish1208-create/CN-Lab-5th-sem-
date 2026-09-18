@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Bhubaneswar CleanRoute Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{
+  --bg:#0b1215; --panel:#111a1f; --panel2:#0e1619; --line:#1e2c32; --line-bright:#2b3d44;
+  --text:#dfe8e9; --dim:#7f9296; --amber:#e0a458; --teal:#3fb6a8; --red:#e0654f; --violet:#8a7fd6;
+  --mono:'IBM Plex Mono',Consolas,monospace; --sans:'IBM Plex Sans','Segoe UI',sans-serif;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:var(--line-bright);border-radius:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+.app{display:flex;flex-direction:column;height:100vh;}
+
+header{display:flex;align-items:center;gap:16px;padding:10px 18px;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,#0e1519,#0b1215);flex-shrink:0;flex-wrap:wrap;}
+.brand{display:flex;flex-direction:column;margin-right:6px;}
+.brand .eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--teal);text-transform:uppercase;}
+.brand .title{font-size:15px;font-weight:600;}
+.pill{font-family:var(--mono);font-size:12px;border:1px solid var(--line-bright);background:var(--panel2);
+  padding:5px 10px;border-radius:3px;display:flex;flex-direction:column;align-items:center;min-width:78px;}
+.pill small{font-size:9px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase;font-family:var(--sans);}
+.pill b{color:var(--amber);font-size:15px;}
+.pill.weather b{font-size:18px;}
+.ctrl-group{display:flex;gap:6px;align-items:center;}
+button{font-family:var(--sans);font-size:12px;color:var(--text);background:var(--panel2);
+  border:1px solid var(--line-bright);padding:6px 11px;border-radius:3px;cursor:pointer;transition:.12s;}
+button:hover{border-color:var(--teal);color:var(--teal);}
+button.active{background:var(--teal);color:#06201c;border-color:var(--teal);font-weight:600;}
+button.primary{background:var(--teal);color:#06201c;border-color:var(--teal);font-weight:600;}
+button.danger:hover{border-color:var(--red);color:var(--red);}
+.spacer{flex:1;}
+
+.body{flex:1;display:flex;min-height:0;}
+.mapwrap{flex:1;position:relative;min-width:0;}
+#map{width:100%;height:100%;background:#0b1215;}
+.mapcaption{position:absolute;bottom:10px;left:10px;z-index:500;font-family:var(--mono);font-size:10px;color:var(--dim);
+  background:rgba(11,18,21,.82);padding:5px 9px;border-radius:3px;border:1px solid var(--line);max-width:340px;}
+.legend{position:absolute;top:10px;left:10px;z-index:500;background:rgba(14,22,25,.9);border:1px solid var(--line);
+  border-radius:4px;padding:8px 10px;font-family:var(--mono);font-size:10px;color:var(--dim);}
+.legend .row{display:flex;align-items:center;gap:6px;margin:2px 0;}
+.legend .dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+.toast{position:absolute;top:10px;right:10px;z-index:600;background:var(--panel2);border:1px solid var(--teal);color:var(--teal);
+  padding:8px 12px;border-radius:4px;font-family:var(--mono);font-size:11px;max-width:280px;box-shadow:0 4px 14px rgba(0,0,0,.4);}
+.toast.crit{border-color:var(--red);color:var(--red);}
+
+.sidebar{width:400px;flex-shrink:0;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--panel);min-height:0;}
+.tabs{display:flex;border-bottom:1px solid var(--line);flex-shrink:0;flex-wrap:wrap;}
+.tab{flex:1;padding:9px 3px;text-align:center;font-size:10.5px;font-family:var(--mono);color:var(--dim);cursor:pointer;
+  border-bottom:2px solid transparent;text-transform:uppercase;min-width:60px;}
+.tab.active{color:var(--teal);border-bottom-color:var(--teal);}
+.tabpanel{flex:1;overflow-y:auto;padding:12px 14px;display:none;}
+.tabpanel.active{display:block;}
+h3.section{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);margin:14px 0 6px;font-family:var(--mono);}
+h3.section:first-child{margin-top:0;}
+
+.countdown-box{border:1px solid var(--line-bright);background:var(--panel2);border-radius:4px;padding:10px;display:flex;align-items:center;gap:12px;}
+.countdown-num{font-family:var(--mono);font-size:24px;color:var(--amber);min-width:48px;text-align:center;}
+.countdown-bar{flex:1;height:6px;background:var(--line);border-radius:3px;overflow:hidden;}
+.countdown-fill{height:100%;background:var(--amber);transition:width .2s linear;}
+.countdown-label{font-size:10px;color:var(--dim);font-family:var(--mono);}
+
+.event-item{border:1px solid var(--line);border-left:3px solid var(--dim);background:var(--panel2);border-radius:3px;
+  padding:6px 8px;margin-bottom:6px;font-size:11px;}
+.event-item.critical{border-left-color:var(--red);}
+.event-item.normal{border-left-color:var(--amber);}
+.event-item .etype{font-family:var(--mono);font-weight:600;}
+.event-item .emeta{color:var(--dim);font-size:10px;margin-top:2px;}
+.empty-note{color:var(--dim);font-size:11px;font-style:italic;padding:6px 0;}
+
+.metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.metric{border:1px solid var(--line);background:var(--panel2);border-radius:4px;padding:8px;}
+.metric .mlabel{font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);font-family:var(--mono);}
+.metric .mval{font-family:var(--mono);font-size:17px;color:var(--teal);margin-top:2px;}
+.metric .mval.warn{color:var(--red);}
+table.cmp{width:100%;border-collapse:collapse;font-size:11px;margin-top:6px;}
+table.cmp th{text-align:left;color:var(--dim);font-weight:500;font-family:var(--mono);font-size:9px;text-transform:uppercase;
+  padding:4px 6px;border-bottom:1px solid var(--line-bright);}
+table.cmp td{padding:4px 6px;border-bottom:1px solid var(--line);font-family:var(--mono);}
+table.cmp td.better{color:var(--teal);font-weight:600;}
+
+.eventgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.eventgrid button{font-size:10px;padding:8px 3px;}
+.weathergrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:4px;}
+.weathergrid button{font-size:11px;}
+
+.row-item{display:flex;align-items:center;gap:6px;font-size:10.5px;padding:5px 6px;border-bottom:1px solid var(--line);font-family:var(--mono);}
+.row-item .sw{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.row-item .grow{flex:1;color:var(--dim);}
+.row-item label{display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--dim);}
+.row-item input[type=checkbox]{accent-color:var(--red);}
+
+footer{border-top:1px solid var(--line);padding:6px 14px;font-family:var(--mono);font-size:10px;color:var(--dim);
+  display:flex;justify-content:space-between;flex-shrink:0;background:var(--panel2);}
+footer b{color:var(--amber);}
+
+.truck-div-icon{border-radius:50%;display:flex;align-items:center;justify-content:center;color:#0b1215;
+  font-family:var(--mono);font-weight:700;font-size:10px;border:2px solid #0b1215;box-shadow:0 0 0 2px rgba(255,255,255,.15);}
+
+.chatbox{display:flex;flex-direction:column;height:520px;border:1px solid var(--line-bright);border-radius:4px;background:var(--panel2);overflow:hidden;}
+.chat-messages{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;}
+.chat-msg{max-width:88%;padding:7px 10px;border-radius:8px;font-size:11.5px;line-height:1.45;font-family:var(--sans);white-space:pre-wrap;}
+.chat-msg.user{align-self:flex-end;background:var(--teal);color:#06201c;border-bottom-right-radius:2px;}
+.chat-msg.bot{align-self:flex-start;background:var(--panel);border:1px solid var(--line);color:var(--text);border-bottom-left-radius:2px;font-family:var(--mono);}
+.chat-inputrow{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line);flex-shrink:0;}
+.chat-inputrow input{flex:1;background:var(--panel);border:1px solid var(--line-bright);color:var(--text);
+  border-radius:3px;padding:7px 9px;font-size:11.5px;font-family:var(--sans);}
+.chat-inputrow input:focus{outline:none;border-color:var(--teal);}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <span class="eyebrow">Bhubaneswar Municipal Corporation</span>
+      <span class="title">CleanRoute — Simulation Console</span>
+    </div>
+    <div class="pill"><small>Day</small><b id="dayVal">1</b></div>
+    <div class="pill"><small>Time</small><b id="timeVal">08:00</b></div>
+    <div class="pill weather"><small>Weather</small><b id="weatherVal">☀️</b></div>
+    <div class="ctrl-group">
+      <button id="btnPlay" class="primary">▶ Play</button>
+      <button id="btnPause">⏸ Pause</button>
+      <button id="btnStep">⏭ Step</button>
+      <button id="btnReset" class="danger">⟲ Reset</button>
+    </div>
+    <div class="ctrl-group">
+      <span style="font-family:var(--mono);font-size:10px;color:var(--dim);">SPEED</span>
+      <button data-speed="1" class="speedbtn active">×1</button>
+      <button data-speed="5" class="speedbtn">×5</button>
+      <button data-speed="15" class="speedbtn">×15</button>
+    </div>
+    <div class="spacer"></div>
+    <div class="ctrl-group">
+      <span style="font-family:var(--mono);font-size:10px;color:var(--dim);">BASELINE</span>
+      <button id="baselineToggle" class="active">ON</button>
+    </div>
+  </header>
+
+  <div class="body">
+    <div class="mapwrap">
+      <div id="map"></div>
+      <div class="legend" id="legend"></div>
+      <div class="mapcaption">Streets &amp; place locations: OpenStreetMap (reference geography) · Bin fill, truck state, weather, events: <b style="color:var(--amber)">simulated</b>, not live BMC data</div>
+    </div>
+
+    <div class="sidebar">
+      <div class="tabs">
+        <div class="tab active" data-tab="assistant">Assistant</div>
+        <div class="tab" data-tab="inject">Inject</div>
+        <div class="tab" data-tab="bins">Bins</div>
+        <div class="tab" data-tab="trucks">Trucks</div>
+      </div>
+
+      <div class="tabpanel active" id="tab-assistant">
+        <h3 class="section">CleanRoute Fleet Assistant</h3>
+        <div class="chatbox">
+          <div class="chat-messages" id="chatMessages"></div>
+          <div class="chat-inputrow">
+            <input type="text" id="chatInput" placeholder="Ask about bins, trucks, weather…" autocomplete="off" />
+            <button id="chatSend" class="primary">Send</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="tabpanel" id="tab-inject">
+        <h3 class="section">Weather (Day/Time/Weather module)</h3>
+        <div class="weathergrid" id="weatherGrid"></div>
+        <h3 class="section">Inject Anomaly → creates an EVENT row</h3>
+        <div class="eventgrid" id="injectGrid"></div>
+      </div>
+
+      <div class="tabpanel" id="tab-bins">
+        <h3 class="section">BIN table (<span id="binCount"></span>)</h3>
+        <div id="binList"></div>
+      </div>
+
+      <div class="tabpanel" id="tab-trucks">
+        <h3 class="section">TRUCK table</h3>
+        <div id="truckList"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div>Optimizations run: <b id="optCount">0</b> &nbsp;|&nbsp; Events logged: <b id="eventTotal">0</b></div>
+    <div>Fleet distance: <b id="fleetDist">0</b> km &nbsp;|&nbsp; Seed: <b id="seedVal">—</b></div>
+  </footer>
+</div>
+
+<script>
+/* =====================================================================================
+   BHUBANESWAR CLEANROUTE SIMULATOR — v2
+   Data model is intentionally restricted to exactly three entities, matching the schema:
+
+     BIN   { id, latitude, longitude, capacity, current_fill, location_type, manual_urgent }
+     TRUCK { id, latitude, longitude, capacity, current_load, status, vehicle_type }
+     EVENT { id, type, entity_id, timestamp, severity, metadata, processed }
+
+   Anything beyond those fields (fault state, route geometry, speed, etc.) is kept as
+   clearly-separated internal simulation state (prefixed "_") — it drives the physics but
+   is never treated as part of the persisted schema.
+
+   Map: Leaflet + OpenStreetMap tiles, centered on real Bhubaneswar localities.
+   Routing: attempts a real road route via the public OSRM demo server; if that request
+   fails (e.g. offline), falls back to a straight-line path so the simulator still runs.
+   ===================================================================================== */
+
+// ---------------------------------------------------------------------------------------
+// 0. Seeded RNG (for reproducible runs)
+// ---------------------------------------------------------------------------------------
+function mulberry32(seed){
+  return function(){
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+let SEED = 88320, rand = mulberry32(SEED);
+
+// ---------------------------------------------------------------------------------------
+// 1. CONFIG
+// ---------------------------------------------------------------------------------------
+const CONFIG = {
+  decisionWindowSimMinutes: 6,
+  criticalFillRatio: 0.92,          // current_fill/capacity that counts as critical
+  riskWeights: { fill:0.45, rate:0.20, criticality:0.20, historical:0.15 },
+  criticalityByType: { hospital:1.0, school:0.7, market:0.6, commercial:0.5, residential:0.3 },
+  baseGenRate: { hospital:0.045, market:0.10, school:0.075, commercial:0.065, residential:0.035 }, // fraction of capacity / simMin
+  simMinutesPerTick: 1,
+  tickIntervalMs: 400,
+  routeChangeThreshold: 0.15,
+};
+const WEATHER = {
+  CLEAR:  { icon:'☀️', label:'Clear',  truckSpeedMult:1.00, genMult:1.00 },
+  RAIN:   { icon:'🌧️', label:'Rain',   truckSpeedMult:0.72, genMult:1.15 },
+  FOG:    { icon:'🌫️', label:'Fog',    truckSpeedMult:0.65, genMult:0.95 },
+  STORM:  { icon:'⛈️', label:'Storm',  truckSpeedMult:0.45, genMult:1.05 },
+  HEAT:   { icon:'🥵', label:'Heatwave', truckSpeedMult:0.85, genMult:1.35 },
+};
+let weather = 'CLEAR';
+
+// ---------------------------------------------------------------------------------------
+// 2. REAL BHUBANESWAR REFERENCE LOCATIONS (approximate locality coordinates)
+// ---------------------------------------------------------------------------------------
+const PLACES = [
+  { name:'BMC Zonal Depot, Patia',        lat:20.3558, lng:85.8189, type:'depot' },
+  { name:'KIMS Hospital, Chandrasekharpur', lat:20.3487, lng:85.8125, type:'hospital' },
+  { name:'KIIT University',               lat:20.3558, lng:85.8144, type:'school' },
+  { name:'Rajmahal Square Market',        lat:20.2707, lng:85.8330, type:'market' },
+  { name:'Unit-1 Market',                 lat:20.2660, lng:85.8350, type:'market' },
+  { name:'Jaydev Vihar',                  lat:20.2988, lng:85.8228, type:'commercial' },
+  { name:'Vani Vihar',                    lat:20.2965, lng:85.8245, type:'commercial' },
+  { name:'Nayapalli',                     lat:20.2946, lng:85.8091, type:'residential' },
+  { name:'Kalinga Stadium Area',          lat:20.2895, lng:85.8280, type:'residential' },
+  { name:'Khandagiri',                    lat:20.2593, lng:85.7739, type:'residential' },
+  { name:'Infocity, Patia',               lat:20.3480, lng:85.8180, type:'commercial' },
+  { name:'Damana',                        lat:20.3670, lng:85.8340, type:'residential' },
+  { name:'Kalarahanga',                   lat:20.3800, lng:85.7950, type:'residential' },
+  { name:'Master Canteen Square',         lat:20.2705, lng:85.8426, type:'residential' },
+];
+const DEPOT = PLACES[0];
+const MAP_CENTER = [20.312, 85.812];
+
+// ---------------------------------------------------------------------------------------
+// 3. TIME / WEATHER CLOCK
+// ---------------------------------------------------------------------------------------
+let clock = { totalMin: 8*60, hour:8, min:0, day:1 };
+function clockLabel(){ return String(clock.hour).padStart(2,'0')+':'+String(clock.min).padStart(2,'0'); }
+function advanceClock(dt){
+  clock.totalMin += dt;
+  clock.day = 1+Math.floor(clock.totalMin/1440);
+  const dayMin = clock.totalMin%1440;
+  clock.hour = Math.floor(dayMin/60); clock.min = Math.floor(dayMin%60);
+}
+function maybeShiftWeather(){
+  if(rand() < 0.0015){
+    const keys = Object.keys(WEATHER).filter(k=>k!==weather);
+    setWeather(keys[Math.floor(rand()*keys.length)], true);
+  }
+}
+function setWeather(key, auto){
+  weather = key;
+  document.getElementById('weatherVal').textContent = WEATHER[key].icon;
+  logAndQueueEvent('WEATHER_CHANGE', null, 'normal', { weather:key, auto: !!auto });
+  showToast((auto?'Weather shifted to ':'Weather set to ')+WEATHER[key].label, key==='STORM');
+}
+
+// ---------------------------------------------------------------------------------------
+// 4. BIN / TRUCK / EVENT STORES (schema-exact core fields + internal "_" sim state)
+// ---------------------------------------------------------------------------------------
+let bins = [];
+let trucks = [];
+let events = [];       // full EVENT table (schema-exact rows)
+let eventAutoId = 1;
+
+function haversineKm(a,b){
+  const R=6371, toRad=x=>x*Math.PI/180;
+  const dLat=toRad(b.lat-a.lat), dLng=toRad(b.lng-a.lng);
+  const s = Math.sin(dLat/2)**2 + Math.cos(toRad(a.lat))*Math.cos(toRad(b.lat))*Math.sin(dLng/2)**2;
+  return R*2*Math.atan2(Math.sqrt(s),Math.sqrt(1-s));
+}
+
+function makeBins(){
+  bins = [];
+  let n = 0;
+  const nonDepot = PLACES.filter(p=>p.type!=='depot');
+  for(const place of nonDepot){
+    const count = place.type==='residential' ? 2 : 3;
+    for(let i=0;i<count;i++){
+      n++;
+      const jitterLat = (rand()-0.5)*0.010, jitterLng = (rand()-0.5)*0.010;
+      const capacity = ({hospital:150, market:180, school:120, commercial:130, residential:90})[place.type];
+      const startFill = capacity*(0.15+rand()*0.30);
+      bins.push({
+        // ---- schema-exact fields ----
+        id: 'BIN-'+String(100+n),
+        latitude: place.lat+jitterLat,
+        longitude: place.lng+jitterLng,
+        capacity: capacity,
+        current_fill: startFill,
+        location_type: place.type,
+        manual_urgent: false,
+        // ---- internal simulation-only state (not part of schema) ----
+        _trueFill: startFill,
+        _iot: rand() < 0.72,
+        _faultMode: 'healthy',
+        _faultUntil: 0,
+        _lastObservedMin: 0,
+        _overflowHistory: 0,
+        _placeName: place.name,
+        _risk: 0,
+        _riskParts: {},
+      });
+    }
+  }
+}
+
+function makeTrucks(){
+  const specs = [
+    ['TRUCK-1','small', 500, '#3fb6a8', 24],
+    ['TRUCK-2','medium',1000,'#e0a458', 22],
+    ['TRUCK-3','medium',1000,'#8a7fd6', 22],
+    ['TRUCK-4','large', 1800,'#5ea0e0', 19],
+  ];
+  trucks = specs.map(([id,type,cap,color,speed])=>({
+    // ---- schema-exact fields ----
+    id, latitude: DEPOT.lat, longitude: DEPOT.lng, capacity: cap, current_load: 0,
+    status: 'idle', vehicle_type: type,
+    // ---- internal simulation-only state ----
+    _color: color, _speedKmh: speed, _route: null, _segIndex: 0, _segFrac: 0,
+    _assignedBinIds: [], _distanceToday: 0, _tripsToday: 0,
+  }));
+}
+
+// ---------------------------------------------------------------------------------------
+// 5. EVENT TABLE HELPERS (blueprint-style event generator + queue + decision window)
+// ---------------------------------------------------------------------------------------
+let decisionWindowRemaining = CONFIG.decisionWindowSimMinutes;
+let criticalPending = false;
+
+function logAndQueueEvent(type, entity_id, severity, metadata){
+  const row = { id: eventAutoId++, type, entity_id, timestamp: new Date(2026,0,clock.day,clock.hour,clock.min).toISOString(),
+    sim_time: clockLabel(), severity, metadata: metadata||{}, processed:false };
+  events.unshift(row);
+  if(events.length>400) events.pop();
+  if(severity==='critical') criticalPending = true;
+  document.getElementById('eventTotal').textContent = eventAutoId-1;
+  return row;
+}
+function showToast(msg, crit){
+  const el=document.createElement('div'); el.className='toast'+(crit?' crit':''); el.textContent=msg;
+  document.querySelector('.mapwrap').appendChild(el);
+  setTimeout(()=>el.remove(), 3200);
+}
+
+// blocked zones created by ROAD_BLOCKED anomalies: {lat,lng,radiusKm,until}
+let blockedZones = [];
+
+function triggerAnomaly(type){
+  switch(type){
+    case 'SENSOR_FAULT': {
+      const cand = bins.filter(b=>b._iot && b._faultMode==='healthy');
+      if(!cand.length) return;
+      const b = cand[Math.floor(rand()*cand.length)];
+      const modes = ['noisy','stuck','spike','drifting','wrong','offline'];
+      b._faultMode = modes[Math.floor(rand()*modes.length)];
+      b._faultUntil = clock.totalMin + 30 + rand()*40;
+      logAndQueueEvent('SENSOR_FAULT', b.id, 'normal', { fault_mode:b._faultMode });
+      break;
+    }
+    case 'TRUCK_BREAKDOWN': {
+      const cand = trucks.filter(t=>t.status!=='breakdown');
+      if(!cand.length) return;
+      const t = cand[Math.floor(rand()*cand.length)];
+      t.status='breakdown'; t._breakdownUntil = clock.totalMin+45;
+      logAndQueueEvent('TRUCK_BREAKDOWN', t.id, 'critical', {});
+      showToast(t.id+' broke down', true);
+      break;
+    }
+    case 'VEHICLE_AVAILABLE': {
+      const t = trucks.find(t=>t.status==='breakdown'||t.status==='unavailable');
+      if(!t) return;
+      t.status = t._route ? 'enroute' : 'idle'; t._breakdownUntil=0;
+      logAndQueueEvent('VEHICLE_AVAILABLE', t.id, 'normal', {});
+      break;
+    }
+    case 'VEHICLE_UNAVAILABLE': {
+      const t = trucks.find(t=>t.status==='idle');
+      if(!t) return;
+      t.status='unavailable';
+      logAndQueueEvent('VEHICLE_UNAVAILABLE', t.id, 'normal', {});
+      break;
+    }
+    case 'ROAD_BLOCKED': {
+      const b = bins[Math.floor(rand()*bins.length)];
+      const zone = { lat:b.latitude, lng:b.longitude, radiusKm:0.6, until: clock.totalMin+40 };
+      blockedZones.push(zone);
+      logAndQueueEvent('ROAD_BLOCKED', b.id, 'critical', { lat:zone.lat, lng:zone.lng, radiusKm:zone.radiusKm });
+      showToast('Road blocked near '+b._placeName, true);
+      drawZones();
+      break;
+    }
+    case 'BIN_CRITICAL': {
+      const cand = bins.filter(b=>b.current_fill/b.capacity < 0.85);
+      const b = (cand[Math.floor(rand()*cand.length)]) || bins[0];
+      b.current_fill = b.capacity*0.9; b._trueFill=b.current_fill;
+      logAndQueueEvent('BIN_HIGH_RISK', b.id, 'normal', {});
+      break;
+    }
+    case 'HOSPITAL_URGENT': {
+      const b = bins.find(b=>b.location_type==='hospital') || bins[0];
+      b.current_fill = Math.max(b.current_fill, b.capacity*0.85); b._trueFill=b.current_fill;
+      b.manual_urgent = true;
+      logAndQueueEvent('TIME_WINDOW_APPROACHING', b.id, 'critical', {});
+      showToast('Hospital urgent request: '+b.id, true);
+      break;
+    }
+    case 'MANUAL_URGENT': {
+      const cand = bins.filter(b=>!b.manual_urgent);
+      if(!cand.length) return;
+      const b = cand[Math.floor(rand()*cand.length)];
+      b.manual_urgent = true;
+      logAndQueueEvent('MANUAL_URGENT', b.id, 'normal', {});
+      break;
+    }
+    case 'DEMAND_SPIKE': {
+      bins.filter(b=>b.location_type==='market'||b.location_type==='commercial').forEach(b=>{ b._spikeUntil = clock.totalMin+120; });
+      logAndQueueEvent('DEMAND_SPIKE', null, 'normal', { zone:'market/commercial', durationMin:120 });
+      break;
+    }
+    case 'NEW_REQUEST': {
+      const b = bins[Math.floor(rand()*bins.length)];
+      logAndQueueEvent('NEW_URGENT_REQUEST', b.id, 'normal', {});
+      break;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------
+// 6. WASTE GENERATION + SENSING (fills BIN.current_fill; hides true value internally)
+// ---------------------------------------------------------------------------------------
+function hourMultiplier(loc, hour){
+  if(loc==='market') return (hour>=7&&hour<=10)||(hour>=17&&hour<=20) ? 1.8 : 0.7;
+  if(loc==='school') return (hour>=8&&hour<=15) ? 1.6 : 0.3;
+  if(loc==='commercial') return (hour>=10&&hour<=21) ? 1.4 : 0.5;
+  if(loc==='hospital') return 1.0;
+  return (hour>=6&&hour<=9)||(hour>=18&&hour<=22) ? 1.3 : 0.8;
+}
+function updateBins(dt){
+  const wx = WEATHER[weather];
+  for(const b of bins){
+    const spike = b._spikeUntil && clock.totalMin < b._spikeUntil ? 4 : 1;
+    const mult = hourMultiplier(b.location_type, clock.hour) * spike * wx.genMult;
+    const noise = 1 + (rand()-0.5)*0.2;
+    const rateFrac = CONFIG.baseGenRate[b.location_type] * mult * noise; // fraction of capacity per sim-min
+    const rateAbs = rateFrac * b.capacity;
+    b._trueFill = Math.min(b.capacity, Math.max(0, b._trueFill + rateAbs*dt));
+    b._rateAbs = rateAbs;
+
+    // sensing layer -> current_fill (schema field) reflects what the system SEES
+    if(b._iot){
+      const faulted = b._faultMode!=='healthy' && clock.totalMin < b._faultUntil;
+      if(b._faultMode!=='healthy' && clock.totalMin>=b._faultUntil) b._faultMode='healthy';
+      if(!faulted){
+        b.current_fill = clamp(b._trueFill + (rand()-0.5)*(0.02*b.capacity), 0, b.capacity);
+        b._lastObservedMin = clock.totalMin;
+      } else {
+        switch(b._faultMode){
+          case 'noisy': b.current_fill = clamp(b._trueFill + (rand()-0.5)*0.35*b.capacity,0,b.capacity); break;
+          case 'stuck': break; // frozen
+          case 'spike': b.current_fill = clamp(b._trueFill + b.capacity*(0.4+rand()*0.3),0,b.capacity); break;
+          case 'drifting': b.current_fill = clamp(b.current_fill + 0.006*b.capacity,0,b.capacity); break;
+          case 'wrong': b.current_fill = clamp(b.capacity - b._trueFill,0,b.capacity); break;
+          case 'offline': break; // no update at all
+        }
+      }
+    } else {
+      // non-IoT: extrapolate from last manual observation
+      const since = clock.totalMin - b._lastObservedMin;
+      b.current_fill = clamp(b._trueFill*0 + (b._lastKnown ?? b._trueFill) + b._rateAbs*since, 0, b.capacity);
+      if(rand()<0.01){ b._lastKnown=b._trueFill; b._lastObservedMin=clock.totalMin; }
+    }
+
+    if(b._trueFill>=b.capacity && !b._overflowFlag){
+      b._overflowFlag=true; b._overflowHistory++;
+      logAndQueueEvent('BIN_OVERFLOW_IMMINENT', b.id, 'critical', { location:b._placeName });
+    }
+    if(b._trueFill < b.capacity*0.9) b._overflowFlag=false;
+  }
+}
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+
+function updateRisk(){
+  const w = CONFIG.riskWeights;
+  for(const b of bins){
+    const fillRisk = clamp(b.current_fill/b.capacity,0,1);
+    const rateRisk = clamp((b._rateAbs||0)/(0.15*b.capacity), 0, 1);
+    const critic = CONFIG.criticalityByType[b.location_type];
+    const hist = clamp(b._overflowHistory/5, 0, 1);
+    let risk = w.fill*fillRisk + w.rate*rateRisk + w.criticality*critic + w.historical*hist;
+    if(b.manual_urgent) risk = Math.max(risk, 0.95);
+    b._risk = risk;
+    b._riskParts = { fillRisk, rateRisk, critic, hist };
+  }
+}
+
+// ---------------------------------------------------------------------------------------
+// 7. ROUTING — try a real road route (OSRM demo server), fall back to straight line
+// ---------------------------------------------------------------------------------------
+async function getRoute(fromLatLng, toLatLng){
+  try{
+    const url = `https://router.project-osrm.org/route/v1/driving/${fromLatLng[1]},${fromLatLng[0]};${toLatLng[1]},${toLatLng[0]}?overview=full&geometries=geojson`;
+    const ctrl = new AbortController();
+    const timeout = setTimeout(()=>ctrl.abort(), 4000);
+    const res = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(timeout);
+    if(!res.ok) throw new Error('osrm http '+res.status);
+    const data = await res.json();
+    const coords = data.routes?.[0]?.geometry?.coordinates;
+    if(!coords || !coords.length) throw new Error('no route geometry');
+    return coords.map(c=>[c[1],c[0]]); // -> [lat,lng]
+  }catch(err){
+    return [fromLatLng, toLatLng]; // straight-line fallback
+  }
+}
+function pathLengthKm(path){
+  let d=0; for(let i=0;i<path.length-1;i++) d+=haversineKm({lat:path[i][0],lng:path[i][1]},{lat:path[i+1][0],lng:path[i+1][1]});
+  return d;
+}
+function pathIntersectsBlockedZone(path){
+  const now = clock.totalMin;
+  for(const z of blockedZones){
+    if(z.until < now) continue;
+    for(const p of path){
+      if(haversineKm({lat:p[0],lng:p[1]}, {lat:z.lat,lng:z.lng}) < z.radiusKm) return true;
+    }
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------------------------------
+// 8. CANDIDATE FILTER + GREEDY DISPATCH (blueprint §25-26, simplified for this schema)
+// ---------------------------------------------------------------------------------------
+let optCount=0, changesAvoided=0, optimizationRunning=false, lastOptSkipped=false;
+
+async function runOptimization(reason){
+  if(optimizationRunning){ lastOptSkipped=true; return; } // blueprint §31 lock — skip this call, next window/critical retries
+  lastOptSkipped = false;
+  optimizationRunning = true;
+  optCount++;
+  document.getElementById('optCount').textContent = optCount;
+  const availableTrucks = trucks.filter(t=>t.status==='idle' || t.status==='enroute');
+  let candidates = bins.filter(b=>b._risk>0.45 || b.manual_urgent).sort((a,b)=>b._risk-a._risk).slice(0,18);
+  if(!candidates.length) return;
+
+  const assignments = {}; availableTrucks.forEach(t=>assignments[t.id]=[]);
+  const remainingCap = {}; availableTrucks.forEach(t=>remainingCap[t.id]=t.capacity - t.current_load);
+  const unassigned = new Set(candidates.map(b=>b.id));
+  let guard=0;
+  while(unassigned.size && guard<300){
+    guard++;
+    let bestTruck=null, bestBin=null, bestScore=-Infinity;
+    for(const t of availableTrucks){
+      const lastAssigned = assignments[t.id][assignments[t.id].length-1];
+      const curPos = lastAssigned ? {lat:lastAssigned.latitude,lng:lastAssigned.longitude} : {lat:t.latitude,lng:t.longitude};
+      for(const bid of unassigned){
+        const b = bins.find(x=>x.id===bid);
+        if(b.current_fill > remainingCap[t.id]) continue;
+        const distKm = haversineKm(curPos, {lat:b.latitude,lng:b.longitude});
+        const score = b._risk*1.0 - distKm*0.04;
+        if(score>bestScore){ bestScore=score; bestTruck=t; bestBin=b; }
+      }
+    }
+    if(!bestTruck) break;
+    assignments[bestTruck.id].push(bestBin);
+    remainingCap[bestTruck.id]-=bestBin.current_fill;
+    unassigned.delete(bestBin.id);
+  }
+
+  // build routes (async: each leg may fetch a real road route)
+  for(const t of availableTrucks){
+    const stops = assignments[t.id];
+    if(!stops.length) continue;
+    const fullPath = [[t.latitude,t.longitude]];
+    const stopIndices = [];
+    let curLatLng = [t.latitude,t.longitude];
+    for(const b of stops){
+      const leg = await getRoute(curLatLng, [b.latitude,b.longitude]);
+      leg.slice(1).forEach(p=>fullPath.push(p));
+      stopIndices.push(fullPath.length-1); // index in fullPath where this stop is reached
+      curLatLng = [b.latitude,b.longitude];
+    }
+    const newDist = pathLengthKm(fullPath);
+    const oldDist = t._route ? pathLengthKm(t._route.path.slice(t._segIndex)) : 0;
+    const improvement = oldDist>0 ? (oldDist-newDist)/oldDist : 1;
+    const mustChange = reason==='critical' || !t._route;
+    if(mustChange || improvement > CONFIG.routeChangeThreshold){
+      t._route = { path: fullPath, stopIds: stops.map(b=>b.id), stopIndices };
+      t._segIndex = 0; t._segFrac = 0; t._nextStopPtr = 0;
+      t._assignedBinIds = stops.map(b=>b.id);
+      if(t.status==='idle') t.status='enroute';
+    } else {
+      changesAvoided++;
+    }
+  }
+  renderTruckList();
+  optimizationRunning = false;
+}
+
+// ---------------------------------------------------------------------------------------
+// 9. TRUCK MOVEMENT + COLLECTION
+// ---------------------------------------------------------------------------------------
+function moveTrucks(dt){
+  const wx = WEATHER[weather];
+  for(const t of trucks){
+    if(t.status==='breakdown'){
+      if(clock.totalMin >= t._breakdownUntil) t.status = t._route ? 'enroute' : 'idle';
+      continue;
+    }
+    if(!t._route || t._segIndex >= t._route.path.length-1) continue;
+    const slow = pathIntersectsBlockedZone(t._route.path) ? 0.5 : 1;
+    let remaining = (t._speedKmh/60*dt) * wx.truckSpeedMult * slow;
+    while(remaining>0 && t._route && t._segIndex < t._route.path.length-1){
+      const a = t._route.path[t._segIndex], b = t._route.path[t._segIndex+1];
+      const segDist = haversineKm({lat:a[0],lng:a[1]},{lat:b[0],lng:b[1]}) * (1-t._segFrac);
+      if(segDist<=0.0001){ t._segIndex++; t._segFrac=0; }
+      else if(remaining>=segDist){
+        remaining-=segDist; t._distanceToday+=segDist;
+        t._segIndex++; t._segFrac=0;
+      } else {
+        const fullSegDist = segDist/(1-t._segFrac);
+        t._segFrac += remaining/fullSegDist;
+        t._distanceToday += remaining; remaining=0;
+      }
+      // fire arrival for every stop boundary just crossed (handles multi-stop routes correctly)
+      while(t._route && t._nextStopPtr < t._route.stopIndices.length && t._segIndex >= t._route.stopIndices[t._nextStopPtr] && t._segFrac===0){
+        arriveAtStop(t);
+        t._nextStopPtr++;
+        if(!t._route) break; // route cleared when the last stop was collected
+      }
+    }
+    if(t._route){
+      const cur = t._route.path[Math.min(t._segIndex, t._route.path.length-1)];
+      t.latitude = cur[0]; t.longitude = cur[1];
+    }
+  }
+}
+function arriveAtStop(t){
+  const binId = t._route.stopIds[t._nextStopPtr];
+  const b = bins.find(x=>x.id===binId);
+  if(b){
+    const actual = b._trueFill * (0.9+rand()*0.2);
+    t.current_load = Math.min(t.capacity, t.current_load+actual);
+    b._trueFill = rand()*0.03*b.capacity; b.current_fill = b._trueFill; b.manual_urgent=false;
+    t._tripsToday++;
+    logAndQueueEvent('COLLECTED', b.id, 'normal', { truck:t.id, amount: Math.round(actual) });
+  }
+  if(t._nextStopPtr >= t._route.stopIds.length-1){
+    t.status='idle'; t._route=null; t._assignedBinIds=[];
+  }
+}
+
+// ---------------------------------------------------------------------------------------
+// 10. BASELINE (naive: dispatch nearest free truck the instant fill crosses threshold)
+// ---------------------------------------------------------------------------------------
+let baselineOn = true;
+let baseline = { distance:0, overflowCount:0, served:0, busyUntil:{}, pos:{} };
+function initBaseline(){
+  baseline = { distance:0, overflowCount:0, served:0,
+    busyUntil:{'BT1':0,'BT2':0,'BT3':0,'BT4':0},
+    pos:{'BT1':[DEPOT.lat,DEPOT.lng],'BT2':[DEPOT.lat,DEPOT.lng],'BT3':[DEPOT.lat,DEPOT.lng],'BT4':[DEPOT.lat,DEPOT.lng]} };
+}
+function stepBaseline(dt){
+  baseline._t = (baseline._t||0) + dt;
+  if(baseline._t < 3) { baseline.overflowCount = bins.filter(b=>b._trueFill>=b.capacity).length; return; }
+  baseline._t = 0;
+  const ids = Object.keys(baseline.busyUntil);
+  const overThreshold = bins.filter(b=>b.current_fill/b.capacity >= CONFIG.criticalFillRatio);
+  for(const b of overThreshold){
+    const free = ids.find(id=>baseline.busyUntil[id]<=clock.totalMin);
+    if(!free) continue;
+    const d = haversineKm({lat:baseline.pos[free][0],lng:baseline.pos[free][1]}, {lat:b.latitude,lng:b.longitude});
+    baseline.distance += d;
+    baseline.busyUntil[free] = clock.totalMin + (d/20*60) + 4;
+    baseline.pos[free] = [b.latitude,b.longitude];
+    baseline.served++;
+  }
+  baseline.overflowCount = bins.filter(b=>b._trueFill>=b.capacity).length;
+}
+
+// ---------------------------------------------------------------------------------------
+// 11. SIM LOOP
+// ---------------------------------------------------------------------------------------
+let speed=1, playing=false, tickHandle=null;
+function tick(render=true){
+  const dt = CONFIG.simMinutesPerTick;
+  advanceClock(dt);
+  updateBins(dt);
+  updateRisk();
+  maybeShiftWeather();
+  moveTrucks(dt);
+  if(baselineOn) stepBaseline(dt);
+  blockedZones = blockedZones.filter(z=>z.until>=clock.totalMin);
+
+  if(criticalPending){
+    runOptimization('critical');
+    if(!lastOptSkipped){
+      events.filter(e=>!e.processed && e.severity==='critical').forEach(e=>e.processed=true);
+      criticalPending = false;
+      decisionWindowRemaining = CONFIG.decisionWindowSimMinutes;
+    } // else: lock busy, leave criticalPending true so the next tick retries
+  } else {
+    decisionWindowRemaining -= dt;
+    if(decisionWindowRemaining<=0){
+      const pending = events.filter(e=>!e.processed);
+      if(pending.length){
+        runOptimization('normal');
+        if(!lastOptSkipped) pending.forEach(e=>e.processed=true);
+      }
+      decisionWindowRemaining = CONFIG.decisionWindowSimMinutes;
+    }
+  }
+  if(render) renderAll();
+}
+function startLoop(){
+  if(tickHandle) clearInterval(tickHandle);
+  tickHandle = setInterval(()=>{ if(!playing) return; for(let i=0;i<speed;i++) tick(i===speed-1); }, CONFIG.tickIntervalMs);
+}
+
+// ---------------------------------------------------------------------------------------
+// 12. LEAFLET MAP RENDERING
+// ---------------------------------------------------------------------------------------
+let map, binLayer, truckLayer, zoneLayer, placeLayer;
+function initMap(){
+  map = L.map('map', { zoomControl:true }).setView(MAP_CENTER, 12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors', maxZoom: 18,
+  }).addTo(map);
+  binLayer = L.layerGroup().addTo(map);
+  truckLayer = L.layerGroup().addTo(map);
+  zoneLayer = L.layerGroup().addTo(map);
+  placeLayer = L.layerGroup().addTo(map);
+  for(const p of PLACES){
+    L.circleMarker([p.lat,p.lng], { radius:5, color:'#8a7fd6', weight:1, fillOpacity:.5 })
+      .bindTooltip(p.name, {direction:'top'}).addTo(placeLayer);
+  }
+}
+function statusColor(b){
+  const ratio = b.current_fill/b.capacity;
+  if(b.manual_urgent || ratio>=CONFIG.criticalFillRatio) return '#e0654f';
+  if(ratio>0.55) return '#e0a458';
+  if(b._faultMode==='offline') return '#5c6b6e';
+  return '#3fb6a8';
+}
+let binMarkers = {}, truckMarkers = {};
+function renderMapLayer(){
+  for(const b of bins){
+    const color = statusColor(b);
+    if(!binMarkers[b.id]){
+      binMarkers[b.id] = L.circleMarker([b.latitude,b.longitude], { radius:6, color:'#0b1215', weight:1, fillColor:color, fillOpacity:.9 }).addTo(binLayer);
+    } else {
+      binMarkers[b.id].setStyle({ fillColor: color });
+    }
+    binMarkers[b.id].setLatLng([b.latitude,b.longitude]);
+    binMarkers[b.id].bindTooltip(`${b.id} · ${b.location_type}<br>fill ${(b.current_fill).toFixed(0)}/${b.capacity.toFixed(0)}kg${b.manual_urgent?' · URGENT':''}`, {direction:'top'});
+  }
+  for(const t of trucks){
+    const label = t.id.replace('TRUCK-','T');
+    if(!truckMarkers[t.id]){
+      const icon = L.divIcon({ className:'', html:`<div class="truck-div-icon" style="width:22px;height:22px;background:${t._color}">${label}</div>`, iconSize:[22,22], iconAnchor:[11,11] });
+      truckMarkers[t.id] = L.marker([t.latitude,t.longitude], { icon }).addTo(truckLayer);
+    }
+    truckMarkers[t.id].setLatLng([t.latitude,t.longitude]);
+    const bg = t.status==='breakdown' ? '#3a4448' : t._color;
+    truckMarkers[t.id].setIcon(L.divIcon({ className:'', html:`<div class="truck-div-icon" style="width:22px;height:22px;background:${bg}">${label}</div>`, iconSize:[22,22], iconAnchor:[11,11] }));
+    truckMarkers[t.id].bindTooltip(`${t.id} (${t.vehicle_type}) · ${t.status}<br>load ${t.current_load.toFixed(0)}/${t.capacity}kg`, {direction:'top'});
+  }
+}
+function drawZones(){
+  zoneLayer.clearLayers();
+  for(const z of blockedZones){
+    if(z.until < clock.totalMin) continue;
+    L.circle([z.lat,z.lng], { radius:z.radiusKm*1000, color:'#e0654f', weight:1, fillOpacity:.15 }).addTo(zoneLayer);
+  }
+}
+
+// ---------------------------------------------------------------------------------------
+// 13. SIDEBAR RENDERING
+// ---------------------------------------------------------------------------------------
+function renderClock(){
+  document.getElementById('dayVal').textContent = clock.day;
+  document.getElementById('timeVal').textContent = clockLabel();
+}
+function renderMetrics(){
+  // Events/Metrics tabs removed — this now only feeds the footer's live fleet-distance stat.
+  const dist = trucks.reduce((s,t)=>s+t._distanceToday,0);
+  document.getElementById('fleetDist').textContent = dist.toFixed(1);
+}
+function renderBinList(){
+  document.getElementById('binCount').textContent = bins.length;
+  document.getElementById('binList').innerHTML = bins.slice().sort((a,b)=>b._risk-a._risk).map(b=>`
+    <div class="row-item"><span class="sw" style="background:${statusColor(b)}"></span>
+      <span style="width:64px">${b.id}</span>
+      <span class="grow">${b.location_type} · ${(b.current_fill/b.capacity*100).toFixed(0)}%</span>
+      <label><input type="checkbox" ${b.manual_urgent?'checked':''} data-bin="${b.id}"> urgent</label>
+    </div>`).join('');
+  document.querySelectorAll('#binList input[type=checkbox]').forEach(cb=>{
+    cb.onchange = ()=>{
+      const b = bins.find(x=>x.id===cb.dataset.bin);
+      b.manual_urgent = cb.checked;
+      if(cb.checked) logAndQueueEvent('MANUAL_URGENT', b.id, 'normal', { source:'operator' });
+    };
+  });
+}
+function renderTruckList(){
+  document.getElementById('truckList').innerHTML = trucks.map(t=>`
+    <div class="row-item"><span class="sw" style="background:${t.status==='breakdown'?'#3a4448':t._color}"></span>
+      <span style="width:64px">${t.id}</span>
+      <span class="grow">${t.vehicle_type} · ${t.status}</span>
+      <span>${t.current_load.toFixed(0)}/${t.capacity}kg</span>
+    </div>`).join('');
+}
+function renderAll(){
+  renderClock(); renderMapLayer(); renderMetrics(); renderBinList(); renderTruckList();
+}
+function renderLegend(){
+  document.getElementById('legend').innerHTML = `
+    <b style="color:var(--text)">Legend</b>
+    <div class="row"><span class="dot" style="background:#3fb6a8"></span>Bin — normal</div>
+    <div class="row"><span class="dot" style="background:#e0a458"></span>Bin — high fill</div>
+    <div class="row"><span class="dot" style="background:#e0654f"></span>Bin — critical / urgent</div>
+    <div class="row"><span class="dot" style="background:#5c6b6e"></span>Bin — sensor offline</div>
+    <div class="row"><span class="dot" style="background:#8a7fd6"></span>Reference locality</div>
+    <div class="row"><span class="dot" style="background:#e0654f;opacity:.3"></span>Blocked-road zone</div>`;
+}
+
+// ---------------------------------------------------------------------------------------
+// 14. UI WIRING
+// ---------------------------------------------------------------------------------------
+document.getElementById('btnPlay').onclick = ()=>{ playing=true; };
+document.getElementById('btnPause').onclick = ()=>{ playing=false; };
+document.getElementById('btnStep').onclick = ()=>{ playing=false; tick(); };
+document.getElementById('btnReset').onclick = resetSim;
+document.querySelectorAll('.speedbtn').forEach(btn=>{
+  btn.onclick=()=>{ speed=parseInt(btn.dataset.speed); document.querySelectorAll('.speedbtn').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); };
+});
+document.getElementById('baselineToggle').onclick = function(){
+  baselineOn=!baselineOn; this.textContent = baselineOn?'ON':'OFF'; this.classList.toggle('active', baselineOn);
+};
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.onclick=()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.tabpanel').forEach(p=>p.classList.remove('active'));
+    tab.classList.add('active'); document.getElementById('tab-'+tab.dataset.tab).classList.add('active');
+  };
+});
+document.getElementById('weatherGrid').innerHTML = Object.entries(WEATHER).map(([k,w])=>`<button data-w="${k}">${w.icon} ${w.label}</button>`).join('');
+document.querySelectorAll('#weatherGrid button').forEach(btn=>{ btn.onclick=()=>setWeather(btn.dataset.w,false); });
+
+const ANOMALIES = [
+  ['Sensor Failure','SENSOR_FAULT'], ['Truck Breakdown','TRUCK_BREAKDOWN'],
+  ['Road Blocked','ROAD_BLOCKED'], ['Bin Becomes Critical','BIN_CRITICAL'],
+  ['Hospital Urgent','HOSPITAL_URGENT'], ['Mark Bin Urgent','MANUAL_URGENT'],
+  ['New Request','NEW_REQUEST'], ['Vehicle Available','VEHICLE_AVAILABLE'],
+  ['Vehicle Unavailable','VEHICLE_UNAVAILABLE'], ['Festival Demand Spike','DEMAND_SPIKE'],
+];
+document.getElementById('injectGrid').innerHTML = ANOMALIES.map(([label,type])=>`<button data-type="${type}">${label}</button>`).join('');
+document.querySelectorAll('#injectGrid button').forEach(btn=>{ btn.onclick=()=>triggerAnomaly(btn.dataset.type); });
+
+// ---------------------------------------------------------------------------------------
+// 15. FLEET ASSISTANT (live chatbox — answers are computed from current sim state,
+//     no external calls, so it always works fully offline)
+// ---------------------------------------------------------------------------------------
+let chatHistory = [];
+function pushChat(role, text){
+  chatHistory.push({ role, text });
+  renderChat();
+}
+function renderChat(){
+  const el = document.getElementById('chatMessages');
+  el.innerHTML = chatHistory.map(m=>`<div class="chat-msg ${m.role}">${m.text.replace(/</g,'&lt;')}</div>`).join('');
+  el.scrollTop = el.scrollHeight;
+}
+function fmtList(ids){ return ids.length ? ids.join(', ') : 'none'; }
+function answerAssistant(qRaw){
+  const q = qRaw.toLowerCase();
+  const idleTrucks = trucks.filter(t=>t.status==='idle');
+  const enrouteTrucks = trucks.filter(t=>t.status==='enroute');
+  const downTrucks = trucks.filter(t=>t.status==='breakdown'||t.status==='unavailable');
+  const criticalBins = bins.filter(b=>b.manual_urgent || b.current_fill/b.capacity>=CONFIG.criticalFillRatio);
+  const overflowBins = bins.filter(b=>b._trueFill>=b.capacity);
+  const dist = trucks.reduce((s,t)=>s+t._distanceToday,0);
+  const pendingEvents = events.filter(e=>!e.processed);
+
+  if(/weather/.test(q)){
+    return `Current weather is ${WEATHER[weather].label} ${WEATHER[weather].icon}. It's cutting truck speed to ${Math.round(WEATHER[weather].truckSpeedMult*100)}% and waste generation is at ${Math.round(WEATHER[weather].genMult*100)}% of baseline.`;
+  }
+  if(/critical|urgent/.test(q)){
+    return criticalBins.length
+      ? `${criticalBins.length} bin(s) are critical or marked urgent right now: ${fmtList(criticalBins.slice(0,8).map(b=>b.id))}${criticalBins.length>8?', …':''}.`
+      : `No bins are currently critical or marked urgent.`;
+  }
+  if(/overflow/.test(q)){
+    return overflowBins.length
+      ? `${overflowBins.length} bin(s) are overflowing right now: ${fmtList(overflowBins.map(b=>b.id))}.`
+      : `No bins are overflowing at the moment.`;
+  }
+  if(/truck|fleet|vehicle/.test(q)){
+    return `Fleet status — idle: ${idleTrucks.length} (${fmtList(idleTrucks.map(t=>t.id))}), en route: ${enrouteTrucks.length} (${fmtList(enrouteTrucks.map(t=>t.id))}), unavailable/breakdown: ${downTrucks.length} (${fmtList(downTrucks.map(t=>t.id))}).`;
+  }
+  if(/distance/.test(q)){
+    return `The fleet has covered ${dist.toFixed(1)} km so far today.`;
+  }
+  if(/event/.test(q)){
+    return `${eventAutoId-1} event(s) logged in total, ${pendingEvents.length} still pending consolidation.`;
+  }
+  if(/optimi[sz]/.test(q)){
+    return `${optCount} optimization run(s) so far, and ${changesAvoided} re-route(s) were avoided because the improvement was below the ${Math.round(CONFIG.routeChangeThreshold*100)}% threshold.`;
+  }
+  if(/time|day|clock/.test(q)){
+    return `It's day ${clock.day}, ${clockLabel()}.`;
+  }
+  if(/bin/.test(q)){
+    return `Tracking ${bins.length} bins. ${criticalBins.length} critical/urgent, ${overflowBins.length} overflowing right now.`;
+  }
+  if(/help|what can you/.test(q)){
+    return `You can ask me things like: "how's the weather", "any critical bins", "truck status", "fleet distance", "pending events", or "optimization stats".`;
+  }
+  return `Day ${clock.day}, ${clockLabel()} · ${WEATHER[weather].label}. ${criticalBins.length} critical bin(s), ${idleTrucks.length} idle truck(s), ${pendingEvents.length} pending event(s). Ask me about weather, trucks, bins, distance, or events for more detail.`;
+}
+function sendChat(){
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if(!text) return;
+  pushChat('user', text);
+  input.value='';
+  setTimeout(()=>pushChat('bot', answerAssistant(text)), 220);
+}
+document.getElementById('chatSend').onclick = sendChat;
+document.getElementById('chatInput').addEventListener('keydown', e=>{ if(e.key==='Enter') sendChat(); });
+pushChat('bot', "Hi, I'm the CleanRoute fleet assistant. Ask me about bins, trucks, weather, or today's stats.");
+
+// ---------------------------------------------------------------------------------------
+// 16. INIT / RESET
+// ---------------------------------------------------------------------------------------
+function resetSim(){
+  playing=false;
+  SEED = Math.floor(Date.now()%100000); rand = mulberry32(SEED);
+  clock = { totalMin:8*60, hour:8, min:0, day:1 };
+  weather='CLEAR'; document.getElementById('weatherVal').textContent = WEATHER.CLEAR.icon;
+  blockedZones=[];
+  makeBins(); makeTrucks(); initBaseline();
+  events=[]; eventAutoId=1; optCount=0; changesAvoided=0;
+  decisionWindowRemaining=CONFIG.decisionWindowSimMinutes; criticalPending=false;
+  binMarkers={}; truckMarkers={};
+  if(binLayer) binLayer.clearLayers();
+  if(truckLayer) truckLayer.clearLayers();
+  if(zoneLayer) zoneLayer.clearLayers();
+  document.getElementById('seedVal').textContent = SEED;
+  document.getElementById('eventTotal').textContent='0';
+  document.getElementById('optCount').textContent='0';
+  renderLegend(); renderAll();
+  logAndQueueEvent('SIM_RESET', null, 'normal', { seed:SEED });
+}
+
+initMap();
+resetSim();
+startLoop();
+</script>
+</body>
+</html>
